@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Autismus-Selbsteinschätzung</title>
+<style>
+  :root{
+    --bg:#f4f7f6; --card:#ffffff; --text:#1f2d2b; --muted:#566664; --line:#d5dfdc;
+    --accent:#2f6f73; --accent-text:#ffffff; --soft:#e3efee; --warn:#fff6e0; --warn-line:#e6cf8a;
+    --fs:1.0625rem; --radius:14px;
+  }
+  :root[data-theme="dark"]{
+    --bg:#15191a; --card:#1f2526; --text:#e6eceb; --muted:#a2b2b0; --line:#34403f;
+    --accent:#7cc4c4; --accent-text:#0e1a1a; --soft:#263332; --warn:#2c2716; --warn-line:#6b5a22;
+  }
+  :root[data-size="l"]{--fs:1.25rem}
+  :root[data-size="xl"]{--fs:1.45rem}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:var(--fs)/1.65 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  .wrap{max-width:680px;margin:0 auto;padding:16px 16px 64px}
+  header.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+  header.top h1{font-size:1.05em;margin:0;font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+  h2{font-size:1.35em;line-height:1.3;margin:0 0 .6em}
+  h3{font-size:1.1em;margin:1.2em 0 .4em}
+  p{margin:.6em 0}
+  .muted{color:var(--muted);font-size:.92em}
+  .notice{background:var(--warn);border:1px solid var(--warn-line);border-radius:10px;padding:12px 14px;font-size:.93em}
+  button{font:inherit;color:inherit;cursor:pointer}
+  button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .btn{
+    display:block;width:100%;min-height:56px;padding:12px 16px;margin:10px 0;
+    border:2px solid var(--line);border-radius:12px;background:var(--card);text-align:left;
+  }
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);text-align:center;font-weight:600}
+  .btn.sel{border-color:var(--accent);background:var(--soft);font-weight:600}
+  .row{display:flex;gap:10px}
+  .row .btn{margin:10px 0}
+  .small{min-height:44px;width:auto;display:inline-block;padding:6px 12px;margin:0;font-size:.85em;text-align:center}
+  .progress{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;margin:6px 0 4px}
+  .progress>div{height:100%;background:var(--accent);width:0}
+  .cat{display:inline-block;background:var(--soft);border-radius:99px;padding:2px 12px;font-size:.8em;color:var(--muted);margin-bottom:8px}
+  .q{font-size:1.2em;line-height:1.5;margin:6px 0 14px;font-weight:500}
+  .bar{margin:14px 0}
+  .bar .l{display:flex;justify-content:space-between;font-size:.92em;gap:8px}
+  .bar .t{height:14px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:4px}
+  .bar .f{height:100%;background:var(--accent);border-radius:99px}
+  .big{font-size:2.4em;font-weight:700;line-height:1.1}
+  .settings{display:none;margin-bottom:16px}
+  .settings.open{display:block}
+  .settings label{display:flex;align-items:center;gap:10px;min-height:44px}
+  .settings input[type=checkbox]{width:22px;height:22px}
+  .hidden{display:none}
+  ul{padding-left:1.2em} li{margin:.4em 0}
+  .reduce *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+  .progress>div{transition:width .3s}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Autismus-Selbsteinschätzung</h1>
+    <button class="btn small" id="setBtn" aria-expanded="false" aria-controls="settings">⚙ Ansicht</button>
+  </header>
+
+  <section class="card settings" id="settings" aria-label="Ansichtseinstellungen">
+    <label><input type="checkbox" id="optDark"> Dunkler Modus</label>
+    <div style="margin:6px 0 2px">Schriftgröße</div>
+    <div>
+      <button class="btn small" data-size="m">Normal</button>
+      <button class="btn small" data-size="l">Groß</button>
+      <button class="btn small" data-size="xl">Sehr groß</button>
+    </div>
+    <label style="margin-top:6px"><input type="checkbox" id="optMotion"> Bewegung / Animationen aus</label>
+    <p class="muted">Deine Antworten bleiben nur auf diesem Gerät gespeichert. Nichts wird gesendet.</p>
+  </section>
+
+  <main id="app" aria-live="polite"></main>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- Fragen ----------
+   dom: s=Soziales, w=Wechsel/Routine, d=Details & Sinne, k=Kommunikation, v=Vorstellung & Empathie
+   dir: 'a' = Zustimmung zeigt Merkmal, 'd' = Ablehnung zeigt Merkmal */
+const DOMAINS = {
+  s:{name:"Soziale Situationen", tip:"Plane Ruhepausen nach sozialen Terminen ein. Es ist in Ordnung, Treffen zu verkürzen oder abzusagen, wenn du erschöpft bist."},
+  w:{name:"Routinen & Veränderungen", tip:"Feste Abläufe und Vorwarnungen helfen. Bitte andere, Änderungen früh anzukündigen, und halte einen Plan B bereit."},
+  d:{name:"Details, Interessen & Sinneseindrücke", tip:"Reizarme Orte, Kopfhörer oder Sonnenbrille können entlasten. Deine Spezialinteressen sind eine Stärke – gib ihnen bewusst Zeit."},
+  k:{name:"Kommunikation", tip:"Du darfst um klare, wörtliche Aussagen bitten („Was genau meinst du?“). Schriftliche Kommunikation ist oft eine gute Alternative."},
+  v:{name:"Vorstellung & Perspektivwechsel", tip:"Direktes Nachfragen statt Raten kann Missverständnisse vermeiden. Das Verhalten anderer zu „lernen“ kostet Kraft – gönne dir Erholung."}
+};
+const Q = [
+ ["s","Nach Treffen mit mehreren Menschen bin ich oft völlig erschöpft.","a"],
+ ["w","Ich mag feste Abläufe. Änderungen bringen mich stark aus dem Konzept.","a"],
+ ["d","Mir fallen kleine Details auf, die anderen oft entgehen.","a"],
+ ["k","Ich nehme Gesagtes eher wörtlich. Ironie oder Andeutungen verstehe ich spät.","a"],
+ ["v","Es fällt mir schwer, mich in die Gedanken und Gefühle anderer hineinzuversetzen.","a"],
+ ["s","Small Talk fällt mir schwer. Ich weiß oft nicht, was ich sagen soll.","a"],
+ ["w","Ich wechsle leicht von einer Tätigkeit zur nächsten.","d"],
+ ["d","Ich habe ein Thema oder Hobby, über das ich sehr viel weiß und das mich stark fesselt.","a"],
+ ["k","Ich verstehe gut, was zwischen den Zeilen gemeint ist.","d"],
+ ["v","Wenn ich eine Geschichte lese, kann ich mir die Figuren leicht vorstellen.","d"],
+ ["s","Ich merke meist schnell, wenn sich jemand langweilt oder genervt ist.","d"],
+ ["w","Es fällt mir schwer, eine Tätigkeit zu unterbrechen, auch wenn es nötig wäre.","a"],
+ ["d","Geräusche, Licht, Gerüche oder Berührungen stören mich stärker als andere.","a"],
+ ["k","Blickkontakt ist mir unangenehm, oder ich muss mich dazu zwingen.","a"],
+ ["v","Ich verstehe oft nicht, warum Menschen sich so verhalten, wie sie es tun.","a"],
+ ["s","Ich bin lieber allein als mit anderen zusammen.","a"],
+ ["w","Unvorhergesehene Planänderungen sind für mich kein großes Problem.","d"],
+ ["d","Ich bemerke Muster, Zahlen oder Regelmäßigkeiten fast automatisch.","a"],
+ ["k","Andere sagen, ich rede zu lange, zu sachlich oder zu detailliert.","a"],
+ ["v","Ich beobachte Menschen genau, um zu lernen, wie man sich „richtig“ verhält.","a"],
+ ["s","Neue Freundschaften zu schließen fällt mir leicht.","d"],
+ ["w","Ich esse, kaufe oder gehe am liebsten immer dasselbe bzw. dieselben Wege.","a"],
+ ["d","Ich sammle oder ordne Dinge gern nach genauen Kriterien.","a"],
+ ["k","Telefonieren ist für mich unangenehm.","a"],
+ ["v","Rollenspiele oder „So-tun-als-ob“ machen mir Spaß.","d"],
+ ["s","Im Gespräch weiß ich oft nicht, wann ich an der Reihe bin.","a"],
+ ["w","Wenn ich gestört werde, finde ich nur schwer in meine Tätigkeit zurück.","a"],
+ ["d","Ich verliere mich selten in Einzelheiten.","d"],
+ ["k","Ich kann meine Gefühle gut in Worte fassen.","d"],
+ ["v","Fakten liegen mir deutlich mehr als Fantasie und erfundene Geschichten.","a"]
+];
+const OPTIONS = ["Stimme voll zu","Stimme eher zu","Stimme eher nicht zu","Stimme gar nicht zu"];
+const KEY = "autismus-check-v1";
+
+/* ---------- Zustand ---------- */
+let state = load() || {step:"intro", i:0, ans:[]};
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+const app = document.getElementById("app");
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- Ansichten ---------- */
+function render(){
+  if(state.step==="intro") return intro();
+  if(state.step==="quiz")  return quiz();
+  return result();
+}
+
+function intro(){
+  const resume = state.ans.length>0 && state.ans.length<Q.length;
+  app.innerHTML = `
+  <div class="card">
+    <h2>Willkommen</h2>
+    <p>Diese Seite hilft dir, einzuschätzen, wie stark autistische Merkmale bei dir ausgeprägt sein könnten.
+       Sie ist ruhig aufgebaut: <strong>eine Frage pro Bildschirm</strong>, keine Zeitbegrenzung, kein Druck.</p>
+    <ul>
+      <li>${Q.length} Aussagen, dauert etwa 5–8 Minuten</li>
+      <li>Antworte so, wie es <em>meistens</em> auf dich zutrifft – nicht wie es sein sollte</li>
+      <li>Du kannst jederzeit zurückgehen und Antworten ändern</li>
+      <li>Dein Fortschritt wird automatisch auf diesem Gerät gespeichert</li>
+    </ul>
+    <div class="notice"><strong>Wichtig:</strong> Das ist ein Selbsttest zur Orientierung und <strong>keine Diagnose</strong>.
+      Die Fragen sind eigens formuliert (angelehnt an bekannte Themenfelder wie den AQ-Fragebogen), aber nicht wissenschaftlich validiert.
+      Eine Diagnose kann nur eine Fachperson (Psychiatrie, Psychotherapie, Autismus-Ambulanz) stellen.</div>
+    <button class="btn primary" id="start">${resume?"Weitermachen bei Frage "+(state.ans.length+1):"Los geht’s"}</button>
+    ${resume?'<button class="btn" id="restart">Neu beginnen</button>':''}
+  </div>`;
+  document.getElementById("start").onclick = ()=>{ state.step="quiz"; state.i=Math.min(state.ans.length,Q.length-1); save(); render(); focusTop(); };
+  const r = document.getElementById("restart");
+  if(r) r.onclick = reset;
+}
+
+function quiz(){
+  const i = state.i, q = Q[i], cur = state.ans[i];
+  const pct = Math.round(state.ans.filter(a=>a!==undefined).length / Q.length * 100);
+  app.innerHTML = `
+  <div class="card">
+    <div class="muted" id="cnt">Frage ${i+1} von ${Q.length}</div>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div style="width:${pct}%"></div></div>
+    <div class="cat">${esc(DOMAINS[q[0]].name)}</div>
+    <p class="q" id="qt" tabindex="-1">${esc(q[1])}</p>
+    <div role="radiogroup" aria-labelledby="qt">
+      ${OPTIONS.map((o,k)=>`<button class="btn${cur===k?' sel':''}" role="radio" aria-checked="${cur===k}" data-k="${k}">${o}</button>`).join("")}
+    </div>
+    <div class="row">
+      <button class="btn" id="back" ${i===0?"disabled":""}>← Zurück</button>
+      <button class="btn" id="skip">Später / Überspringen</button>
+    </div>
+    <button class="btn small" id="home">Pause (Fortschritt bleibt erhalten)</button>
+  </div>`;
+  app.querySelectorAll("[data-k]").forEach(b=> b.onclick = ()=> answer(+b.dataset.k));
+  document.getElementById("back").onclick = ()=>{ if(i>0){ state.i--; save(); render(); } };
+  document.getElementById("skip").onclick = ()=> next();
+  document.getElementById("home").onclick = ()=>{ state.step="intro"; save(); render(); };
+}
+
+function answer(k){
+  state.ans[state.i] = k; save();
+  // kurze Bestätigung, dann weiter (ohne Hektik)
+  const btns = app.querySelectorAll("[data-k]");
+  btns.forEach(b=>{ const on = +b.dataset.k===k; b.classList.toggle("sel",on); b.setAttribute("aria-checked",on); });
+  setTimeout(next, document.documentElement.classList.contains("reduce")?0:220);
+}
+
+function next(){
+  if(state.i < Q.length-1){ state.i++; save(); render(); focusTop(); return; }
+  // Ende: fehlende Antworten suchen
+  const missing = []; for(let k=0;k<Q.length;k++) if(state.ans[k]===undefined) missing.push(k);
+  if(missing.length){ state.i = missing[0]; save(); render();
+    app.querySelector(".card").insertAdjacentHTML("afterbegin",
+      `<div class="notice" style="margin-bottom:12px">Es fehlen noch ${missing.length} Antwort(en). Du bist bei der ersten offenen Frage.</div>`); return; }
+  state.step="result"; save(); render(); focusTop();
+}
+
+function score(){
+  const per = {}; Object.keys(DOMAINS).forEach(d=>per[d]={sum:0,max:0});
+  Q.forEach((q,idx)=>{
+    const a = state.ans[idx]; if(a===undefined) return;
+    const pts = q[2]==="a" ? 3-a : a;   // 0..3
+    per[q[0]].sum += pts; per[q[0]].max += 3;
+  });
+  let sum=0,max=0; Object.values(per).forEach(p=>{sum+=p.sum;max+=p.max;});
+  return {per, sum, max, pct: max? Math.round(sum/max*100):0};
+}
+
+function band(p){
+  if(p<30) return {t:"Wenige autistische Merkmale", d:"Deine Antworten zeigen aktuell nur wenige Merkmale, die typischerweise mit Autismus in Verbindung gebracht werden."};
+  if(p<45) return {t:"Leicht erhöhte Ausprägung", d:"Einige Merkmale treffen auf dich zu. Das ist häufig und bedeutet nicht automatisch Autismus – viele Menschen haben einzelne dieser Eigenschaften."};
+  if(p<60) return {t:"Mittlere Ausprägung", d:"Viele Merkmale treffen auf dich zu. Wenn dich das im Alltag belastet, kann eine fachliche Abklärung sinnvoll sein."};
+  return {t:"Deutlich erhöhte Ausprägung", d:"Sehr viele Merkmale treffen auf dich zu. Eine fachliche Abklärung wird empfohlen, besonders wenn du darunter leidest oder dich schon lange „anders“ fühlst."};
+}
+
+function result(){
+  const s = score(), b = band(s.pct);
+  const doms = Object.keys(DOMAINS).map(k=>({k, p: s.per[k].max? Math.round(s.per[k].sum/s.per[k].max*100):0}))
+                .sort((a,c)=>c.p-a.p);
+  app.innerHTML = `
+  <div class="card">
+    <h2>Dein Ergebnis</h2>
+    <div class="big">${s.pct} %</div>
+    <div class="muted">Ausprägung autistischer Merkmale (Punkte: ${s.sum} von ${s.max})</div>
+    <div class="bar" aria-hidden="true"><div class="t" style="height:20px"><div class="f" style="width:${s.pct}%"></div></div>
+      <div class="l muted"><span>wenig</span><span>deutlich</span></div></div>
+    <h3>${esc(b.t)}</h3>
+    <p>${esc(b.d)}</p>
+    <div class="notice"><strong>Noch einmal klar:</strong> Das ist keine Diagnose. Autismus ist ein Spektrum – ein Wert sagt nichts über deine Stärken, deinen Wert oder dein Leben aus.</div>
+  </div>
+
+  <div class="card">
+    <h2>Bereiche im Überblick</h2>
+    ${doms.map(d=>`<div class="bar"><div class="l"><span>${esc(DOMAINS[d.k].name)}</span><strong>${d.p} %</strong></div>
+      <div class="t"><div class="f" style="width:${d.p}%"></div></div></div>`).join("")}
+  </div>
+
+  <div class="card">
+    <h2>Tipps für deine stärksten Bereiche</h2>
+    <ul>${doms.slice(0,3).map(d=>`<li><strong>${esc(DOMAINS[d.k].name)}:</strong> ${esc(DOMAINS[d.k].tip)}</li>`).join("")}</ul>
+    <h3>Wie geht es weiter?</h3>
+    <ul>
+      <li>Sprich mit deiner Hausärztin / deinem Hausarzt oder einer Psychotherapie-Praxis.</li>
+      <li>Suche eine <em>Autismus-Ambulanz</em> oder ein Autismus-Therapiezentrum in deiner Nähe.</li>
+      <li>Zeige dieses Ergebnis dort gern als Gesprächsgrundlage.</li>
+      <li>Selbsthilfegruppen und Online-Foren von Autist:innen können sehr entlastend sein.</li>
+    </ul>
+    <p class="muted">Wenn du dich sehr belastet fühlst oder an Selbstverletzung denkst: Telefonseelsorge Deutschland, kostenlos und rund um die Uhr, 0800 111 0 111 (Österreich 142, Schweiz 143).</p>
+  </div>
+
+  <div class="card">
+    <button class="btn" id="review">Antworten ansehen / ändern</button>
+    <button class="btn" id="copy">Ergebnis als Text kopieren</button>
+    <button class="btn" id="print">Drucken / als PDF speichern</button>
+    <button class="btn" id="again">Test neu starten</button>
+    <div class="muted" id="msg" role="status"></div>
+  </div>`;
+  document.getElementById("review").onclick = ()=>{ state.step="quiz"; state.i=0; save(); render(); focusTop(); };
+  document.getElementById("again").onclick = reset;
+  document.getElementById("print").onclick = ()=> window.print();
+  document.getElementById("copy").onclick = ()=>{
+    const txt = `Autismus-Selbsteinschätzung (kein Diagnoseinstrument)\nGesamt: ${s.pct} % – ${b.t}\n` +
+      doms.map(d=>`- ${DOMAINS[d.k].name}: ${d.p} %`).join("\n");
+    const m = document.getElementById("msg");
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+      .then(()=> m.textContent="Kopiert.").catch(()=> m.textContent="Kopieren nicht möglich. Bitte markiere den Text manuell.");
+  };
+}
+
+function reset(){
+  if(state.ans.length && !confirm("Alle bisherigen Antworten löschen und neu beginnen?")) return;
+  state = {step:"intro", i:0, ans:[]}; save(); render(); focusTop();
+}
+function focusTop(){ window.scrollTo(0,0); const t=document.getElementById("qt"); if(t) t.focus({preventScroll:true}); }
+
+/* ---------- Tastatur: 1–4 antworten, ←/→ navigieren ---------- */
+document.addEventListener("keydown", e=>{
+  if(state.step!=="quiz" || e.target.tagName==="INPUT") return;
+  if(e.key>="1" && e.key<="4") answer(+e.key-1);
+  else if(e.key==="ArrowLeft" && state.i>0){ state.i--; save(); render(); }
+  else if(e.key==="ArrowRight") next();
+});
+
+/* ---------- Einstellungen ---------- */
+const root = document.documentElement;
+const prefs = (()=>{ try{ return JSON.parse(localStorage.getItem(KEY+"-prefs"))||{}; }catch(e){ return {}; } })();
+if(prefs.dark===undefined) prefs.dark = matchMedia("(prefers-color-scheme: dark)").matches;
+if(prefs.motion===undefined) prefs.motion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+prefs.size = prefs.size || "m";
+function applyPrefs(){
+  root.dataset.theme = prefs.dark ? "dark":"light";
+  root.dataset.size = prefs.size;
+  root.classList.toggle("reduce", !!prefs.motion);
+  document.getElementById("optDark").checked = !!prefs.dark;
+  document.getElementById("optMotion").checked = !!prefs.motion;
+  document.querySelectorAll("[data-size]").forEach(b=> b.classList.toggle("sel", b.dataset.size===prefs.size));
+  try{ localStorage.setItem(KEY+"-prefs", JSON.stringify(prefs)); }catch(e){}
+}
+document.getElementById("optDark").onchange = e=>{ prefs.dark=e.target.checked; applyPrefs(); };
+document.getElementById("optMotion").onchange = e=>{ prefs.motion=e.target.checked; applyPrefs(); };
+document.querySelectorAll("[data-size]").forEach(b=> b.onclick=()=>{ prefs.size=b.dataset.size; applyPrefs(); });
+document.getElementById("setBtn").onclick = function(){
+  const s = document.getElementById("settings"); const o = s.classList.toggle("open");
+  this.setAttribute("aria-expanded", o);
+};
+
+applyPrefs();
+render();
+})();
+</script>
+</body>
+</html>
